@@ -13,6 +13,12 @@ export default defineConfig(({ mode }) => {
   if (env.WEB3FORMS_ACCESS_KEY && !process.env.WEB3FORMS_ACCESS_KEY) {
     process.env.WEB3FORMS_ACCESS_KEY = env.WEB3FORMS_ACCESS_KEY
   }
+  if (env.WAKATIME_API_KEY && !process.env.WAKATIME_API_KEY) {
+    process.env.WAKATIME_API_KEY = env.WAKATIME_API_KEY
+  }
+  if (env.WAKATIME_SHARE_URL && !process.env.WAKATIME_SHARE_URL) {
+    process.env.WAKATIME_SHARE_URL = env.WAKATIME_SHARE_URL
+  }
 
   return {
     plugins: [

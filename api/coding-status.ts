@@ -106,40 +106,34 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         let wakaData: WakaTimeStatusBarResponse | null = null;
         let allTimeText: string | null = process.env.WAKATIME_ALL_TIME_HOURS || null;
 
-        if (apiKey) {
-            const wakaRes = await fetch(
-                `https://wakatime.com/api/v1/users/current/status_bar/today?api_key=${encodeURIComponent(apiKey)}`,
-                {
-                    headers: { Accept: 'application/json' },
-                    signal: AbortSignal.timeout(6000),
-                }
-            ).catch(() => null);
+        const shareUrl = process.env.WAKATIME_SHARE_URL;
+        const [wakaRes, shareRes] = await Promise.all([
+            apiKey
+                ? fetch(
+                      `https://wakatime.com/api/v1/users/current/status_bar/today?api_key=${encodeURIComponent(apiKey)}`,
+                      {
+                          headers: { Accept: 'application/json' },
+                          signal: AbortSignal.timeout(6000),
+                      }
+                  ).catch(() => null)
+                : Promise.resolve(null),
+            shareUrl && !allTimeText
+                ? fetch(shareUrl, {
+                      headers: { Accept: 'application/json' },
+                      signal: AbortSignal.timeout(5000),
+                  }).catch(() => null)
+                : Promise.resolve(null),
+        ]);
 
-            if (wakaRes?.ok) {
-                wakaData = (await wakaRes.json()) as WakaTimeStatusBarResponse;
-            }
+        if (wakaRes?.ok) {
+            wakaData = (await wakaRes.json()) as WakaTimeStatusBarResponse;
         }
 
         // Optional share URL support (e.g. public embed JSON from wakatime.com/share)
         let allTimeBaseSeconds = 0;
-        const shareUrl = process.env.WAKATIME_SHARE_URL;
-        if (shareUrl && !allTimeText) {
-            const shareRes = await fetch(shareUrl, {
-                headers: { Accept: 'application/json' },
-                signal: AbortSignal.timeout(5000),
-            }).catch(() => null);
-            if (shareRes?.ok) {
-                const shareJson = (await shareRes.json()) as {
-                    data?: {
-                        grand_total?: {
-                            text?: string;
-                            human_readable_total_including_other_language?: string;
-                            human_readable_total?: string;
-                            total_seconds_including_other_language?: number;
-                            total_seconds?: number;
-                        };
-                        text?: string;
-                    };
+        if (shareRes?.ok) {
+            const shareJson = (await shareRes.json()) as {
+                data?: {
                     grand_total?: {
                         text?: string;
                         human_readable_total_including_other_language?: string;
@@ -149,21 +143,29 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
                     };
                     text?: string;
                 };
+                grand_total?: {
+                    text?: string;
+                    human_readable_total_including_other_language?: string;
+                    human_readable_total?: string;
+                    total_seconds_including_other_language?: number;
+                    total_seconds?: number;
+                };
+                text?: string;
+            };
 
-                const gt = shareJson?.data?.grand_total || shareJson?.grand_total;
-                allTimeBaseSeconds =
-                    gt?.total_seconds_including_other_language ||
-                    gt?.total_seconds ||
-                    0;
+            const gt = shareJson?.data?.grand_total || shareJson?.grand_total;
+            allTimeBaseSeconds =
+                gt?.total_seconds_including_other_language ||
+                gt?.total_seconds ||
+                0;
 
-                allTimeText =
-                    gt?.human_readable_total_including_other_language ||
-                    gt?.human_readable_total ||
-                    gt?.text ||
-                    shareJson?.data?.text ||
-                    shareJson?.text ||
-                    null;
-            }
+            allTimeText =
+                gt?.human_readable_total_including_other_language ||
+                gt?.human_readable_total ||
+                gt?.text ||
+                shareJson?.data?.text ||
+                shareJson?.text ||
+                null;
         }
 
         const grandTotal = wakaData?.data?.grand_total;
