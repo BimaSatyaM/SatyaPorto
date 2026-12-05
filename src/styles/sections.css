@@ -778,7 +778,8 @@
     }
 
     .hero-page-right {
-        justify-content: flex-start;
+        width: 100%;
+        justify-content: center;
     }
 }
 
